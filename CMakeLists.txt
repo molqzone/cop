@@ -87,4 +87,10 @@ if(COP_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   set_tests_properties(cop_rejects_contract PROPERTIES
     FIXTURES_REQUIRED cop_page
     WILL_FAIL TRUE)
+
+  add_executable(cop_test_control_slot test/test_control_slot.cpp)
+  target_compile_features(cop_test_control_slot PRIVATE cxx_std_20)
+  target_link_libraries(cop_test_control_slot PRIVATE cop_core)
+  target_compile_options(cop_test_control_slot PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME cop_control_slot COMMAND cop_test_control_slot)
 endif()

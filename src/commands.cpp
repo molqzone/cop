@@ -156,6 +156,11 @@ int Status(const Options& options)
   std::printf("head      : %u (write_state %u)\n", view.Head(),
               U32At(mapping.Data(), layout.write_state_offset));
   std::printf("region    : seq=%u (offset %u)\n", view.Seq(), layout.region_offset);
+  if (view.HasControlSlot())
+  {
+    std::printf("control   : seq=%u (offset %u)\n", view.ControlSeq(),
+                layout.control_offset);
+  }
   return 0;
 }
 
@@ -368,7 +373,9 @@ int Send(const Options& options)
 
   uint32_t seq = 0;
   LibXR::ErrorCode code =
-      view.WriteCommand(options.type, payload.data(), payload.size(), &seq);
+      view.HasControlSlot()
+          ? view.WriteControl(options.type, payload.data(), payload.size(), &seq)
+          : view.WriteCommand(options.type, payload.data(), payload.size(), &seq);
   if (code != LibXR::ErrorCode::OK)
   {
     return Fail(std::string("cannot write the command (") +
