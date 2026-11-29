@@ -37,6 +37,10 @@ PARAMS = {
     "yaw.i": Param("yaw.i", 0.0, 2.0),
     "yaw.d": Param("yaw.d", 0.0, 0.5),
     "yaw.i_limit": Param("yaw.i_limit", 0.0, 2.0),
+    "roll.kp_angle": Param("roll.kp_angle", 0.0, 5.0),
+    "roll.kp_rate": Param("roll.kp_rate", 0.0, 5.0),
+    "roll.kd_rate": Param("roll.kd_rate", 0.0, 0.5),
+    "roll.phi_sp": Param("roll.phi_sp", -0.3, 0.3),
 }
 
 
