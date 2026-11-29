@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 project(cop LANGUAGES C CXX)
 
+include(GNUInstallDirs)
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
@@ -60,6 +62,9 @@ target_compile_options(cop PRIVATE -Wall -Wextra -Wpedantic)
 if(COP_STATIC)
   target_link_options(cop PRIVATE -static -s)
 endif()
+
+install(TARGETS cop RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(PROGRAMS tools/copconf DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(COP_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   enable_testing()

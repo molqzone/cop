@@ -120,3 +120,22 @@ This repository is the source. Board images vendor a pinned static binary and re
 its commit and sha256 next to it, so a shipped tool can always be traced back to a
 commit here. The binary is built with the image's `libxr`/`shared-page-xr` checkouts;
 no header is copied into the image.
+
+## Live yaw PID tuning: `copconf`
+
+`copconf` is a thin Python client for the product's control-slot config registry.
+It uses `cop send --type 6` for writes and `--type 7` for reads; it never maps or
+writes C906 memory directly.
+
+```sh
+copconf list
+copconf get yaw.p
+copconf set yaw.p 1.2
+copconf set yaw.i 0.05
+copconf set yaw.i_limit 0.2
+copconf show
+```
+
+The firmware must be built with the `COMMAND_TUNE` / `COMMAND_QUERY` handler
+(`GuidanceContract`, `PageLink`, `ProNavGuidance`). Values are RAM-only and revert
+to `User/xrobot.yaml` on reset. `--cop` selects another `cop` binary for testing.

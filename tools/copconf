@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Tune the C906L yaw loop through the shared-page control slot.
+
+The firmware exposes a tiny key/value registry on the control slot.  This tool
+computes the same FNV-1a key as GuidanceContract.hpp, sends COMMAND_TUNE (6) or
+COMMAND_QUERY (7) through `cop`, and prints the result.  It never touches C906
+memory directly.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import struct
+import subprocess
+import sys
+from typing import NamedTuple
+
+TUNE = 6
+QUERY = 7
+REJECTED = 0xFFFFFFFF
+REPLY_RE = re.compile(r"sent type=(\d+) seq=(\d+), reply=0x([0-9a-fA-F]{8})")
+
+
+class Param(NamedTuple):
+    name: str
+    minimum: float
+    maximum: float
+
+
+PARAMS = {
+    "yaw.gain": Param("yaw.gain", 0.0, 3.0),
+    "yaw.deadzone": Param("yaw.deadzone", 0.0, 0.5),
+    "yaw.k": Param("yaw.k", 0.0, 3.0),
+    "yaw.p": Param("yaw.p", 0.0, 5.0),
+    "yaw.i": Param("yaw.i", 0.0, 2.0),
+    "yaw.d": Param("yaw.d", 0.0, 0.5),
+    "yaw.i_limit": Param("yaw.i_limit", 0.0, 2.0),
+}
+
+
+def config_key(name: str) -> int:
+    value = 2166136261
+    for byte in name.encode("ascii"):
+        value ^= byte
+        value = (value * 16777619) & 0xFFFFFFFF
+    return value
+
+
+class Reply(NamedTuple):
+    seq: int
+    reply: int
+
+
+def call(cop: str, kind: int, payload: bytes) -> Reply:
+    if len(payload) > 16:
+        raise ValueError("control-slot payload is at most 16 bytes")
+    command = [cop, "send", "--type", str(kind), "--payload", payload.hex()]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    match = REPLY_RE.search(result.stdout + result.stderr)
+    if match is None:
+        detail = (result.stdout + result.stderr).strip()
+        raise RuntimeError(detail or "cop returned no reply")
+    return Reply(int(match.group(2)), int(match.group(3), 16))
+
+
+def get_param(cop: str, param: Param) -> float:
+    key = config_key(param.name)
+    payload = struct.pack("<I", key) + bytes(12)
+    reply = call(cop, QUERY, payload)
+    if reply.reply == REJECTED:
+        raise RuntimeError(f"{param.name} is not registered by the firmware")
+    return struct.unpack("<f", struct.pack("<I", reply.reply))[0]
+
+
+def set_param(cop: str, param: Param, value: float) -> float:
+    if not (param.minimum <= value <= param.maximum):
+        raise ValueError(
+            f"{param.name} must be in [{param.minimum}, {param.maximum}]"
+        )
+    key = config_key(param.name)
+    payload = struct.pack("<If", key, value) + bytes(8)
+    reply = call(cop, TUNE, payload)
+    if reply.reply == REJECTED:
+        raise RuntimeError(f"{param.name} was rejected by the firmware")
+    if reply.reply != reply.seq:
+        raise RuntimeError(
+            f"{param.name}: reply 0x{reply.reply:08x} does not match seq {reply.seq}"
+        )
+    return value
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cop", default=shutil.which("cop") or "cop")
+    sub = parser.add_subparsers(dest="verb", required=True)
+
+    set_parser = sub.add_parser("set", help="write one PID/config value")
+    set_parser.add_argument("name", choices=sorted(PARAMS))
+    set_parser.add_argument("value", type=float)
+
+    get_parser = sub.add_parser("get", help="read one PID/config value")
+    get_parser.add_argument("name", choices=sorted(PARAMS))
+
+    show_parser = sub.add_parser("show", help="read every known yaw value")
+    show_parser.add_argument("--all", action="store_true", help=argparse.SUPPRESS)
+
+    sub.add_parser("list", help="list known names and ranges")
+
+    args = parser.parse_args()
+
+    try:
+        if args.verb == "list":
+            for name, param in PARAMS.items():
+                print(f"{name:14s} [{param.minimum:g}, {param.maximum:g}]")
+            return 0
+
+        if args.verb == "set":
+            param = PARAMS[args.name]
+            value = set_param(args.cop, param, args.value)
+            print(f"{args.name} = {value:g} (ok)")
+            return 0
+
+        if args.verb == "get":
+            param = PARAMS[args.name]
+            print(f"{args.name} = {get_param(args.cop, param):g}")
+            return 0
+
+        if args.verb == "show":
+            for name, param in PARAMS.items():
+                print(f"{name:14s} = {get_param(args.cop, param):g}")
+            return 0
+    except (RuntimeError, ValueError, OSError) as error:
+        print(f"copconf: {error}", file=sys.stderr)
+        return 1
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
