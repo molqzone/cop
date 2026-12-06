@@ -136,6 +136,20 @@ copconf set yaw.i_limit 0.2
 copconf show
 ```
 
+Per-channel servo neutral trim (µs, shifts the neutral point only, never the
+travel) uses the same registry:
+
+```sh
+copconf list | grep surface
+copconf set surface.trim_fl -8    # 前左 / front-left
+copconf set surface.trim_fr 12    # 前右 / front-right
+copconf set surface.trim_rl 0     # 后左 / rear-left
+copconf set surface.trim_rr 4     # 后右 / rear-right
+```
+
+Verify against the telemetry line in `cop log` (`srv` words are the solved
+`servo_target`): at zero demand every channel sits at `center + trim`.
+
 The firmware must be built with the `COMMAND_TUNE` / `COMMAND_QUERY` handler
 (`GuidanceContract`, `PageLink`, `ProNavGuidance`). Values are RAM-only and revert
 to `User/xrobot.yaml` on reset. `--cop` selects another `cop` binary for testing.

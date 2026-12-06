@@ -372,8 +372,11 @@ int Send(const Options& options)
   }
 
   uint32_t seq = 0;
+  // VISION (type 4) belongs to the stream region even when the page carries a
+  // control slot; every other generic command goes through the control slot.
+  const bool use_control = options.type != 4u && view.HasControlSlot();
   LibXR::ErrorCode code =
-      view.HasControlSlot()
+      use_control
           ? view.WriteControl(options.type, payload.data(), payload.size(), &seq)
           : view.WriteCommand(options.type, payload.data(), payload.size(), &seq);
   if (code != LibXR::ErrorCode::OK)

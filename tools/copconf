@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Tune the C906L yaw loop through the shared-page control slot.
+"""Tune the C906L control loops through the shared-page control slot.
 
 The firmware exposes a tiny key/value registry on the control slot.  This tool
 computes the same FNV-1a key as GuidanceContract.hpp, sends COMMAND_TUNE (6) or
 COMMAND_QUERY (7) through `cop`, and prints the result.  It never touches C906
 memory directly.
+
+Registered names cover the yaw PID (yaw.*), the roll cascade (roll.*) and the
+per-channel servo neutral trim in microseconds (surface.trim_*).
 """
 
 from __future__ import annotations
@@ -41,6 +44,10 @@ PARAMS = {
     "roll.kp_rate": Param("roll.kp_rate", 0.0, 5.0),
     "roll.kd_rate": Param("roll.kd_rate", 0.0, 0.5),
     "roll.phi_sp": Param("roll.phi_sp", -0.3, 0.3),
+    "surface.trim_fl": Param("surface.trim_fl", -200.0, 200.0),
+    "surface.trim_fr": Param("surface.trim_fr", -200.0, 200.0),
+    "surface.trim_rl": Param("surface.trim_rl", -200.0, 200.0),
+    "surface.trim_rr": Param("surface.trim_rr", -200.0, 200.0),
 }
 
 
@@ -117,7 +124,7 @@ def main() -> int:
     try:
         if args.verb == "list":
             for name, param in PARAMS.items():
-                print(f"{name:14s} [{param.minimum:g}, {param.maximum:g}]")
+                print(f"{name:16s} [{param.minimum:g}, {param.maximum:g}]")
             return 0
 
         if args.verb == "set":
@@ -133,7 +140,7 @@ def main() -> int:
 
         if args.verb == "show":
             for name, param in PARAMS.items():
-                print(f"{name:14s} = {get_param(args.cop, param):g}")
+                print(f"{name:16s} = {get_param(args.cop, param):g}")
             return 0
     except (RuntimeError, ValueError, OSError) as error:
         print(f"copconf: {error}", file=sys.stderr)
