@@ -386,7 +386,11 @@ int Send(const Options& options)
   }
 
   uint32_t reply = 0;
-  code = mailbox.SendWait(seq, 3000u, &reply);
+  // The control slot answers on its own cmdqu command id; a vision frame keeps the
+  // stream id.  Sending the wrong one is answered by nobody and times out.
+  const uint8_t cmd_id = use_control ? LibXR::CmdquMailbox::CONTROL_CMD
+                                     : LibXR::CmdquMailbox::VISION_CMD;
+  code = mailbox.SendWait(seq, 3000u, &reply, cmd_id);
   if (code != LibXR::ErrorCode::OK)
   {
     return Fail(std::string("mailbox send/wait failed (") +
